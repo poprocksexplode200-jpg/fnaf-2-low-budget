@@ -1,0 +1,14 @@
+{
+  "name": "My FNaF Game",
+  "short_name": "FNaF Game",
+  "start_url": "index.html",
+  "display": "fullscreen",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+
