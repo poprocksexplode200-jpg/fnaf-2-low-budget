@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FNaF Style Night</title>
+
+<!-- Manifest for icon / install -->
+<link rel="manifest" href="manifest.json">
+
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    color: white;
+  }
+  #game {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    margin: 20px auto;
+    background: #000;
+    overflow: hidden;
+    border: 3px solid #444;
+  }
+  #office, #anim, #mask, #jumpscare, #nightComplete {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 800px;
+    height: 600px;
+    object-fit: cover;
+  }
+  #anim, #mask, #jumpscare, #nightComplete {
+    display: none;
+  }
+  #mask {
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+  }
+  #jumpscare, #nightComplete {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 50px;
+    background: rgba(0,0,0,0.9);
+  }
+
+  #controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    font-size: 28px;
+    text-align: center;
+    padding: 20px;
+  }
+
+  #musicBoxContainer {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    width: 300px;
+    height: 25px;
+    background: #222;
+    border: 2px solid #555;
+  }
+  #musicBoxFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to right, #ffcc00, #ffaa00);
+  }
+
+  #timer {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 26px;
+    background: rgba(0,0,0,0.6);
+    padding: 8px 12px;
+    border: 2px solid #555;
+  }
+
+  #info {
+    text-align: center;
+    margin-top: 10px;
+    font-size: 18px;
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <img id="office" src="office.png">
+  <img id="anim" src="">
+  <div id="mask">MASK ON</div>
+  <div id="jumpscare"></div>
+  <div id="nightComplete">6 AM</div>
+
+  <div id="musicBoxContainer">
+    <div id="musicBoxFill"></div>
+  </div>
+
+  <div id="timer">12 AM</div>
+
+  <div id="controls">
+    <div>
+      <b>CONTROLS</b><br><br>
+      SPACE — Put on mask<br>
+      Hold LEFT MOUSE — Wind music box<br>
+      Survive from 12 AM to 6 AM
+    </div>
+  </div>
+</div>
+
+<div id="info">Press SPACE to mask. Hold LEFT MOUSE to wind the music box.</div>
+
+<!-- AUDIO -->
+<audio id="officeSound" src="office.mp3" loop></audio>
+<audio id="jumpscareSound" src="jumpscare.mp3"></audio>
+
+<script>
+// ------------------------------
+// CONFIG
+// ------------------------------
+const animList = ["bonnie.png", "freddy.png", "chica.png", "mangle.png"];
+const reactionTime = 1500;
+const minDelay = 3000;
+const maxDelay = 7000;
+
+// NIGHT CLOCK
+let nightSeconds = 120;
+let nightOver = false;
+
+// MUSIC BOX
+let musicBox = 100;
+const drainRate = 100 / 10;
+let mouseHeld = false;
+
+// GAME STATE
+let animActive = false;
+let maskOn = false;
+let gameOver = false;
+let controlsShown = true;
+
+// ELEMENTS
+const anim = document.getElementById("anim");
+const mask = document.getElementById("mask");
+const jumpscare = document.getElementById("jumpscare");
+const nightComplete = document.getElementById("nightComplete");
+const controls = document.getElementById("controls");
+const timerDisplay = document.getElementById("timer");
+const musicBoxFill = document.getElementById("musicBoxFill");
+
+// AUDIO
+const officeSound = document.getElementById("officeSound");
+const jumpscareSound = document.getElementById("jumpscareSound");
+
+// ------------------------------
+// HELPERS
+// ------------------------------
+function randomDelay(min, max) {
+  return Math.random() * (max - min) + min;
+}
+function pickAnim() {
+  return animList[Math.floor(Math.random() * animList.length)];
+}
+
+// ------------------------------
+// NIGHT CLOCK
+// ------------------------------
+function updateNightClock(delta) {
+  if (controlsShown || gameOver || nightOver) return;
+
+  nightSeconds -= delta;
+  if (nightSeconds < 0) nightSeconds = 0;
+
+  const total = 120;
+  const hourLength = total / 6;
+  const elapsed = total - nightSeconds;
+  const hoursPassed = Math.floor(elapsed / hourLength);
+
+  let displayHour = 12 + hoursPassed;
+  if (displayHour > 12) displayHour -= 12;
+
+  timerDisplay.textContent = displayHour + " AM";
+
+  if (nightSeconds <= 0 && !nightOver) {
+    endNight();
+  }
+}
+
+function endNight() {
+  nightOver = true;
+  anim.style.display = "none";
+  mask.style.display = "none";
+  jumpscare.style.display = "none";
+
+  nightComplete.textContent = "6 AM";
+  nightComplete.style.display = "flex";
+
+  officeSound.pause();
+  officeSound.currentTime = 0;
+
+  setTimeout(() => location.reload(), 4000);
+}
+
+// ------------------------------
+// ANIMATRONICS
+// ------------------------------
+function spawnAnim() {
+  if (gameOver || controlsShown || nightOver) return;
+
+  anim.src = pickAnim();
+  anim.style.display = "block";
+  animActive = true;
+  maskOn = false;
+
+  setTimeout(() => {
+    if (!maskOn && animActive && !nightOver && !gameOver) {
+      triggerAnimJumpscare();
+    }
+  }, reactionTime);
+}
+
+function clearAnim() {
+  animActive = false;
+  anim.style.display = "none";
+}
+
+function scheduleNextAnim() {
+  const delay = randomDelay(minDelay, maxDelay);
+  setTimeout(spawnAnim, delay);
+}
+
+function triggerMask() {
+  if (!animActive || gameOver || controlsShown || nightOver) return;
+
+  maskOn = true;
+  mask.style.display = "flex";
+
+  setTimeout(() => {
+    mask.style.display = "none";
+    maskOn = false;
+    clearAnim();
+    scheduleNextAnim();
+  }, 800);
+}
+
+// ------------------------------
+// JUMPSCARE (ANIMATRONICS)
+// ------------------------------
+function triggerAnimJumpscare() {
+  if (nightOver || gameOver) return;
+
+  gameOver = true;
+
+  let jsImg = "jumpscare1.png"; // default
+
+  if (anim.src.includes("bonnie")) jsImg = "jumpscare1.png";
+  if (anim.src.includes("chica"))  jsImg = "jumpscare2.png";
+  if (anim.src.includes("freddy")) jsImg = "jumpscare3.png";
+  if (anim.src.includes("mangle")) jsImg = "jumpscare4.png";
+
+  clearAnim();
+
+  jumpscare.innerHTML = `<img src="${jsImg}" style="width:100%;height:100%;object-fit:cover;">`;
+  jumpscare.style.display = "block";
+
+  jumpscareSound.currentTime = 0;
+  jumpscareSound.play();
+
+  officeSound.pause();
+  officeSound.currentTime = 0;
+
+  setTimeout(() => location.reload(), 3000);
+}
+
+// ------------------------------
+// PUPPET / MUSIC BOX
+// ------------------------------
+function triggerPuppet() {
+  if (nightOver || gameOver) return;
+
+  gameOver = true;
+  anim.style.display = "none";
+  mask.style.display = "none";
+
+  // You named the GIF puppet.png, so this still works
+  jumpscare.innerHTML = `<img src="puppet.png" style="width:100%;height:100%;object-fit:cover;">`;
+  jumpscare.style.display = "block";
+
+  jumpscareSound.currentTime = 0;
+  jumpscareSound.play();
+
+  officeSound.pause();
+  officeSound.currentTime = 0;
+
+  setTimeout(() => location.reload(), 3000);
+}
+
+function updateMusicBox(delta) {
+  if (gameOver || controlsShown || nightOver) return;
+
+  if (!mouseHeld || maskOn) {
+    musicBox -= drainRate * delta;
+  } else {
+    musicBox += 40 * delta;
+  }
+
+  if (musicBox > 100) musicBox = 100;
+
+  musicBoxFill.style.width = musicBox + "%";
+
+  if (musicBox <= 0) {
+    triggerPuppet();
+  }
+}
+
+// ------------------------------
+// INPUT
+// ------------------------------
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    triggerMask();
+  }
+});
+
+document.addEventListener("mousedown", () => {
+  if (!maskOn && !controlsShown && !nightOver && !gameOver) {
+    mouseHeld = true;
+  }
+});
+
+document.addEventListener("mouseup", () => {
+  mouseHeld = false;
+});
+
+// ------------------------------
+// GAME LOOP
+// ------------------------------
+let lastTime = performance.now();
+
+function gameLoop(time) {
+  const delta = (time - lastTime) / 1000;
+  lastTime = time;
+
+  updateMusicBox(delta);
+  updateNightClock(delta);
+
+  requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
+
+// ------------------------------
+// START
+// ------------------------------
+setTimeout(() => {
+  controls.style.display = "none";
+  controlsShown = false;
+
+  officeSound.volume = 0.6;
+  officeSound.play();
+
+  scheduleNextAnim();
+}, 3000);
+
+</script>
+
+</body>
+</html>
+
